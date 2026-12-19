@@ -1,0 +1,331 @@
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local LP=Players.LocalPlayer
+local cfg={hat=true,wings=true,orbit=true,esp=true,skeleton=true,tracer=true,hp=true,name=true}
+local visuals={}
+local orbitParts={}
+
+local function getBones(c)
+if c:FindFirstChild("Torso") then return {{"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"Torso","Left Leg"},{"Torso","Right Leg"}}
+else return {{"Head","UpperTorso"},{"UpperTorso","LowerTorso"},{"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},{"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"RightLowerArm","RightHand"},{"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LeftLowerLeg","LeftFoot"},{"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"},{"RightLowerLeg","RightFoot"}} end
+end
+
+local function makeHat(c)
+local o=c:FindFirstChild("THat") if o then o:Destroy() end
+if not cfg.hat then return end
+local h=c:FindFirstChild("Head") if not h then return end
+local p=Instance.new("Part",c);p.Name="THat";p.Size=Vector3.new(1,1,1);p.CanCollide=false;p.Massless=true;p.Material=Enum.Material.Wood;p.Color=Color3.fromRGB(225,190,125)
+local m=Instance.new("SpecialMesh",p);m.MeshType=Enum.MeshType.FileMesh;m.MeshId="rbxassetid://1033714";m.Scale=Vector3.new(2.2,0.9,2.2)
+local w=Instance.new("Weld",p);w.Part0=h;w.Part1=p;w.C0=CFrame.new(0,0.82,0)
+local r=Instance.new("Part",p);r.Name="THatRim";r.Shape=Enum.PartType.Cylinder;r.Size=Vector3.new(0.08,3.8,3.8);r.CanCollide=false;r.Massless=true;r.Material=Enum.Material.Neon;r.Color=Color3.fromRGB(0,225,255)
+local rw=Instance.new("Weld",r);rw.Part0=p;rw.Part1=r;rw.C0=CFrame.new(0,-0.32,0)*CFrame.Angles(0,0,math.rad(90))
+end
+
+local function makeWings(c)
+local o=c:FindFirstChild("TWings") if o then o:Destroy() end
+if not cfg.wings then return end
+local t=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") or c:FindFirstChild("HumanoidRootPart") if not t then return end
+local f=Instance.new("Folder",c);f.Name="TWings"
+for _,s in ipairs({-1,1}) do
+local p=Instance.new("Part",f);p.Name=s==-1 and "WL" or "WR";p.Size=Vector3.new(3.8,1.35,0.14);p.Color=Color3.fromRGB(0,225,255);p.Transparency=0.22;p.Material=Enum.Material.ForceField;p.CanCollide=false;p.Massless=true
+Instance.new("SpecialMesh",p).MeshType=Enum.MeshType.Wedge
+local w=Instance.new("Weld",p);w.Part0=t;w.Part1=p;w.C0=CFrame.new(s*1.9,0.9,0.2)*CFrame.Angles(0,math.rad(s*-24),math.rad(s*28))
+end
+end
+
+local function createVisual(plr)
+local v={box=Drawing.new("Square"),tracer=Drawing.new("Line"),name=Drawing.new("Text"),hpBg=Drawing.new("Square"),hpFg=Drawing.new("Square"),skeleton={}}
+v.box.Thickness=2;v.box.Filled=false;v.box.Transparency=1
+v.tracer.Thickness=2;v.tracer.Transparency=1
+v.name.Size=18;v.name.Center=true;v.name.Outline=true
+v.name.OutlineColor=Color3.new(0,0,0);v.name.Transparency=1
+v.hpBg.Filled=true;v.hpBg.Transparency=0.3;v.hpBg.Color=Color3.new(0,0,0)
+v.hpFg.Filled=true;v.hpFg.Transparency=1
+visuals[plr]=v
+end
+
+local function removeVisual(plr)
+local v=visuals[plr]
+if v then
+v.box:Remove();v.tracer:Remove();v.name:Remove();v.hpBg:Remove();v.hpFg:Remove()
+for _,l in ipairs(v.skeleton) do l:Remove() end
+visuals[plr]=nil
+end
+end
+
+local function createOrbit(c)
+for _,p in ipairs(orbitParts) do p:Destroy() end
+orbitParts={}
+for i=1,6 do
+local p=Instance.new("Part",c);p.Name="TOrbit"..i;p.Shape=Enum.PartType.Ball;p.Size=Vector3.new(0.4,0.4,0.4);p.Material=Enum.Material.Neon;p.CanCollide=false;p.Anchored=true;p.Massless=true;orbitParts[i]=p
+end
+endRunService.RenderStepped:Connect(function()
+local cam=workspace.CurrentCamera;local scr=cam.ViewportSize
+for plr,v in pairs(visuals) do
+local c=plr.Character;local hrp=c and c:FindFirstChild("HumanoidRootPart");local hd=c and c:FindFirstChild("Head")
+if not (hrp and hd) then
+v.box.Visible=false;v.tracer.Visible=false;v.name.Visible=false;v.hpBg.Visible=false;v.hpFg.Visible=false
+for _,l in ipairs(v.skeleton) do l.Visible=false end continue
+end
+local pos,on=cam:WorldToViewportPoint(hd.Position)
+if not on then
+v.box.Visible=false;v.tracer.Visible=false;v.name.Visible=false;v.hpBg.Visible=false;v.hpFg.Visible=false
+for _,l in ipairs(v.skeleton) do l.Visible=false end continue
+end
+local d=(cam.CFrame.Position-hd.Position).Magnitude
+local sz=Vector2.new(40,60)*math.clamp(200/d,0.8,2.0)
+local x,y=pos.X-sz.X/2,pos.Y-sz.Y/2
+local col=(plr.Team==LP.Team) and Color3.fromRGB(0,255,204) or Color3.fromRGB(255,50,150)
+v.box.Visible=cfg.esp;v.box.Size=sz;v.box.Position=Vector2.new(x,y);v.box.Color=col
+v.tracer.Visible=cfg.tracer
+if cfg.tracer then v.tracer.From=Vector2.new(scr.X/2,scr.Y);v.tracer.To=Vector2.new(pos.X,y+sz.Y);v.tracer.Color=col end
+v.name.Visible=cfg.name
+if cfg.name then v.name.Text=string.format("%s [%dm]",plr.Name,math.floor(d));v.name.Position=Vector2.new(pos.X,y-25);v.name.Color=col end
+local hum=c:FindFirstChildOfClass("Humanoid")
+if hum and cfg.hp then
+local r=math.clamp(hum.Health/hum.MaxHealth,0,1)
+v.hpBg.Visible=true;v.hpBg.Size=Vector2.new(sz.X,4);v.hpBg.Position=Vector2.new(x,y-8)
+v.hpFg.Visible=true;v.hpFg.Size=Vector2.new(sz.X*r,4);v.hpFg.Position=Vector2.new(x,y-8)
+v.hpFg.Color=Color3.fromRGB(255*(1-r),255*r,0)
+else v.hpBg.Visible=false;v.hpFg.Visible=false end
+if cfg.skeleton then
+local b=getBones(c)
+for i,pr in ipairs(b) do
+local b1=c:FindFirstChild(pr[1]);local b2=c:FindFirstChild(pr[2])
+if not v.skeleton[i] then v.skeleton[i]=Drawing.new("Line") end
+local l=v.skeleton[i]
+if b1 and b2 then
+local p1,o1=cam:WorldToViewportPoint(b1.Position);local p2,o2=cam:WorldToViewportPoint(b2.Position)
+if o1 and o2 then l.Visible=true;l.From=Vector2.new(p1.X,p1.Y);l.To=Vector2.new(p2.X,p2.Y);l.Color=col;l.Thickness=1.5
+else l.Visible=false end
+else l.Visible=false end
+end
+else for _,l in ipairs(v.skeleton) do l.Visible=false end end
+end
+if cfg.orbit then
+local mp=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and LP.Character.HumanoidRootPart.Position
+if mp then
+local best,bd=nil,math.huge
+for _,plr in ipairs(Players:GetPlayers()) do
+if plr~=LP and plr.Character then
+local hrp=plr.Character:FindFirstChild("HumanoidRootPart")
+if hrp then local dd=(hrp.Position-mp).Magnitude;if dd<bd then best,bd=plr.Character,dd end end
+end
+end
+if best then
+if #orbitParts==0 then createOrbit(best) end
+local root=best:FindFirstChild("HumanoidRootPart")
+if root then
+for i,p in ipairs(orbitParts) do
+local a=os.clock()*3+(i-1)*(math.pi*2/6)
+p.CFrame=CFrame.new(root.Position+Vector3.new(math.cos(a)*3,math.sin(a*2)*0.5,math.sin(a)*3))
+p.Color=Color3.fromHSV((os.clock()*0.2+i/6)%1,1,1)
+end
+end
+elseif #orbitParts>0 then for _,p in ipairs(orbitParts) do p:Destroy() end orbitParts={} end
+end
+end
+end)
+
+for _,p in ipairs(Players:GetPlayers()) do if p~=LP then createVisual(p) end end
+Players.PlayerAdded:Connect(function(p) if p~=LP then createVisual(p) end end)
+Players.PlayerRemoving:Connect(removeVisual)local cCfg={aimbot=true,autoAttack=true,teamCheck=false,speed=false,fly=false,noclip=false,airStuck=false,fullbright=false}
+local bv,bg=nil,nil
+
+task.spawn(function()
+while task.wait(0.1) do
+local c=LP.Character;local h=c and c:FindFirstChildOfClass("Humanoid")
+if h then
+if cCfg.speed then h.WalkSpeed=60 elseif h.WalkSpeed~=16 then h.WalkSpeed=16 end
+end
+if cCfg.fullbright then Lighting.Brightness=2;Lighting.ClockTime=12;Lighting.FogEnd=100000 end
+end
+end)
+
+RunService.Heartbeat:Connect(function()
+local c=LP.Character;local hrp=c and c:FindFirstChild("HumanoidRootPart") if not hrp then return end
+if cCfg.fly then
+if not bv or not bv.Parent then bv=Instance.new("BodyVelocity");bv.MaxForce=Vector3.new(1e5,1e5,1e5);bv.Parent=hrp end
+bg=bg or Instance.new("BodyGyro");bg.MaxTorque=Vector3.new(1e5,1e5,1e5);bg.CFrame=workspace.CurrentCamera.CFrame;bg.Parent=hrp
+local cam=workspace.CurrentCamera;local move=Vector3.zero;local h=c:FindFirstChildOfClass("Humanoid")
+if h then local m=h.MoveDirection;if m.Magnitude>0 then move=(cam.CFrame.LookVector*m.Z+cam.CFrame.RightVector*m.X)*50 end;if h.Jump then move=move+Vector3.new(0,50,0) end end
+bv.Velocity=move
+elseif bv then bv:Destroy();bv=nil;if bg then bg:Destroy();bg=nil end end
+end)
+
+RunService.Stepped:Connect(function()
+if not cCfg.noclip then return end
+local c=LP.Character if not c then return end
+for _,p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") and p.CanCollide then p.CanCollide=false end end
+end)
+
+RunService.Heartbeat:Connect(function()
+if not cCfg.airStuck then return end
+local c=LP.Character;local hrp=c and c:FindFirstChild("HumanoidRootPart")
+if hrp then hrp.Velocity=Vector3.zero;hrp.RotVelocity=Vector3.zero;hrp.CFrame=CFrame.new(hrp.Position) end
+end)
+
+RunService.RenderStepped:Connect(function()
+if not cCfg.aimbot then return end
+local cam=workspace.CurrentCamera;local mc=LP.Character if not mc then return end
+local cp=cam.CFrame.Position;local ctr=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
+local best,bd=nil,math.huge
+for _,plr in ipairs(Players:GetPlayers()) do
+if plr~=LP and plr.Character then
+if cCfg.teamCheck and plr.Team==LP.Team then continue end
+local hd=plr.Character:FindFirstChild("Head")
+if hd then
+local sp,on=cam:WorldToViewportPoint(hd.Position)
+if on then
+local sd=(Vector2.new(sp.X,sp.Y)-ctr).Magnitude;local dd=(hd.Position-cp).Magnitude
+if sd<=120 and dd<bd then best,bd=hd,dd end
+end
+end
+end
+end
+if best then
+local dir=(best.Position-cp).Unit
+cam.CFrame=cam.CFrame:Lerp(CFrame.new(cp,cp+dir),0.25)
+if cCfg.autoAttack then local t=mc:FindFirstChildOfClass("Tool");if t then t:Activate() end end
+end
+end)
+
+-- Панель
+local Gui=Instance.new("ScreenGui",LP:WaitForChild("PlayerGui"));Gui.Name="TaterUI";Gui.ResetOnSpawn=false
+local F=Instance.new("Frame",Gui);F.Size=UDim2.new(0,220,0,300);F.Position=UDim2.new(0,16,0,60);F.BackgroundColor3=Color3.fromRGB(12,12,22);F.Active=true;F.Draggable=true
+Instance.new("UICorner",F).CornerRadius=UDim.new(0,12)
+local S=Instance.new("UIStroke",F);S.Color=Color3.fromRGB(0,255,204);S.Thickness=2
+local T=Instance.new("TextLabel",F);T.Size=UDim2.new(1,0,0,30);T.BackgroundTransparency=1;T.Text="TATER";T.TextColor3=Color3.fromRGB(0,255,204);T.Font=Enum.Font.GothamBold;T.TextSize=16
+
+local function tog(p,t,y,k)
+local b=Instance.new("TextButton",p);b.Size=UDim2.new(1,0,0,30);b.Position=UDim2.new(0,0,0,y)
+b.BackgroundColor3=(cfg[k] or cCfg[k]) and Color3.fromRGB(0,120,100) or Color3.fromRGB(25,25,40)
+b.TextColor3=Color3.fromRGB(200,200,200);b.Font=Enum.Font.Gotham;b.TextSize=12
+b.Text=t..": "..((cfg[k] or cCfg[k]) and "ON" or "OFF")
+Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+b.MouseButton1Click:Connect(function()
+if cfg[k]~=nil then cfg[k]=not cfg[k] else cCfg[k]=not cCfg[k] end
+local v=cfg[k];if v==nil then v=cCfg[k] end
+b.Text=t..": "..(v and "ON" or "OFF")
+b.BackgroundColor3=v and Color3.fromRGB(0,120,100) or Color3.fromRGB(25,25,40)
+end)
+end
+
+tog(F,"ESP",32,"esp");tog(F,"Трейсеры",64,"tracer");tog(F,"Имена",96,"name");tog(F,"HP",128,"hp");tog(F,"Скелет",160,"skeleton");tog(F,"Орбита",192,"orbit")
+tog(F,"Aimbot",224,"aimbot");tog(F,"Speed",256,"speed")--=== NEW: TARGET ESP + AIMBOT + SPEED ===
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local LP=Players.LocalPlayer
+local Camera=workspace.CurrentCamera
+
+local new={aimbot=false,autoAttack=true,teamCheck=false,speed=false,orbit=true}
+local orbitParts={}
+
+RunService.RenderStepped:Connect(function(dt)
+local myChar=LP.Character
+if not myChar then return end
+local myHrp=myChar:FindFirstChild("HumanoidRootPart")
+if not myHrp then return end
+
+-- TARGET ESP (кристаллы вокруг ближайшего)
+if new.orbit then
+local best,bestDist=nil,math.huge
+for _,plr in ipairs(Players:GetPlayers()) do
+if plr~=LP and plr.Character then
+local hrp=plr.Character:FindFirstChild("HumanoidRootPart")
+if hrp then
+local d=(hrp.Position-myHrp.Position).Magnitude
+if d<bestDist then best,bestDist=plr.Character,d end
+end
+end
+end
+if best then
+if #orbitParts==0 then
+for i=1,6 do
+local c=Instance.new("Part",best)
+c.Name="TaterOrbit"..i;c.Shape=Enum.PartType.Ball
+c.Size=Vector3.new(0.4,0.4,0.4);c.Material=Enum.Material.Neon
+c.CanCollide=false;c.Anchored=true;c.Massless=true
+orbitParts[i]=c
+end
+end
+local root=best:FindFirstChild("HumanoidRootPart")
+if root then
+for i,c in ipairs(orbitParts) do
+local ang=os.clock()*3+(i-1)*(math.pi*2/6)
+c.CFrame=CFrame.new(root.Position+Vector3.new(math.cos(ang)*3,math.sin(ang*2)*0.5,math.sin(ang)*3))
+c.Color=Color3.fromHSV((os.clock()*0.2+i/6)%1,1,1)
+end
+end
+elseif #orbitParts>0 then
+for _,p in ipairs(orbitParts) do p:Destroy() end
+orbitParts={}
+end
+end
+
+-- AIMBOT
+if new.aimbot then
+local camPos=Camera.CFrame.Position
+local center=Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)
+local bestHead,bestDist=nil,math.huge
+for _,plr in ipairs(Players:GetPlayers()) do
+if plr~=LP and plr.Character then
+if new.teamCheck and plr.Team==LP.Team then continue end
+local head=plr.Character:FindFirstChild("Head")
+if head then
+local sp,on=Camera:WorldToViewportPoint(head.Position)
+if on then
+local sd=(Vector2.new(sp.X,sp.Y)-center).Magnitude
+local d=(head.Position-camPos).Magnitude
+if sd<=120 and d<bestDist then bestHead,bestDist=head,d end
+end
+end
+end
+end
+if bestHead then
+local dir=(bestHead.Position-camPos).Unit
+Camera.CFrame=Camera.CFrame:Lerp(CFrame.new(camPos,camPos+dir),0.25)
+if new.autoAttack then
+local tool=myChar:FindFirstChildOfClass("Tool")
+if tool then tool:Activate() end
+end
+end
+end
+end)
+
+task.spawn(function()
+while task.wait(0.1) do
+local char=LP.Character
+local hum=char and char:FindFirstChildOfClass("Humanoid")
+if hum then
+if new.speed then hum.WalkSpeed=60 elseif hum.WalkSpeed~=16 then hum.WalkSpeed=16 end
+end
+end
+end)
+
+-- Мини-панель
+local Gui=LP:WaitForChild("PlayerGui"):FindFirstChild("DeltaVisualsUI") or Instance.new("ScreenGui",LP:WaitForChild("PlayerGui"))
+local F=Instance.new("Frame",Gui)
+F.Size=UDim2.new(0,200,0,160);F.Position=UDim2.new(0,16,0,60)
+F.BackgroundColor3=Color3.fromRGB(12,12,22);F.Active=true;F.Draggable=true
+Instance.new("UICorner",F).CornerRadius=UDim.new(0,12)
+local S=Instance.new("UIStroke",F);S.Color=Color3.fromRGB(255,50,150);S.Thickness=2
+
+local function tog(t,y,k)
+local b=Instance.new("TextButton",F)
+b.Size=UDim2.new(1,-16,0,30);b.Position=UDim2.new(0,8,0,y)
+b.BackgroundColor3=new[k] and Color3.fromRGB(0,120,100) or Color3.fromRGB(30,25,50)
+b.TextColor3=Color3.fromRGB(220,220,240);b.Font=Enum.Font.Gotham;b.TextSize=12
+b.Text=t..": "..(new[k] and "ON" or "OFF")
+Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+b.MouseButton1Click:Connect(function()
+new[k]=not new[k]
+b.Text=t..": "..(new[k] and "ON" or "OFF")
+b.BackgroundColor3=new[k] and Color3.fromRGB(0,120,100) or Color3.fromRGB(30,25,50)
+end)
+end
+tog("Target ESP (кристаллы)",8,"orbit")
+tog("Aimbot",40,"aimbot")
+tog("Auto Attack",72,"autoAttack")
+tog("Team Check",104,"teamCheck")
+tog("Speed",136,"speed")
